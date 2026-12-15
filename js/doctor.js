@@ -151,7 +151,7 @@
         '<div class="dw-stat"><b>¥' + (S.stats.paidToday || 0) + '</b><span>今日已收款</span></div>' +
       '</div>' +
       (S.net !== 'online' ? '<div class="hint warn">' + (window.WA_PEER_MODE
-        ? '<b>还没连上 PeerJS 信令。</b>请检查网络，页面会自动重连；GitHub Pages 纯静态版不需要启动问诊服务。'
+        ? '<b>还没连上问诊信令。</b>请检查网络，页面会自动重连；GitHub Pages 纯静态版不需要启动问诊服务。'
         : '<b>还没连上问诊服务。</b>请启动本地服务，页面会自动重连；也可以到「我的 → 连接自检」里手动重连。') + '</div>' : '') +
       (!S.secure && S.httpsBase ? '<div class="hint warn"><b>当前是 http 地址，浏览器不给摄像头权限。</b>用 <a href="' + esc(S.httpsBase + 'doctor/') + '">' + esc(S.httpsBase + 'doctor/') + '</a> 打开本页才能视频面诊。</div>' : '') +
       (waiting.length ? rows : '<div class="empty">暂无新的问诊请求<br><span style="font-size:11px;opacity:.7">患者端支付成功后，这条预约会自动出现在这里</span><br>' +
@@ -188,7 +188,7 @@
       '</div>' +
       '<div class="card"><h2>连接自检</h2>' +
         '<div class="qa">' +
-          '<div><span>' + (window.WA_PEER_MODE ? 'PeerJS 信令' : '问诊服务') + '</span><strong>' + (netMap[S.net] || S.net) + ' · ' + esc(location.host) + '</strong></div>' +
+          '<div><span>' + (window.WA_PEER_MODE ? 'MQTT 信令' : '问诊服务') + '</span><strong>' + (netMap[S.net] || S.net) + ' · ' + esc(location.host) + '</strong></div>' +
           '<div><span>待接诊</span><strong>' + (S.stats.waiting || 0) + ' 人</strong></div>' +
           '<div><span>订单存储</span><strong>' + (window.WA_PEER_MODE ? '医生端浏览器本机存储（刷新不丢）' : '服务端存储（刷新不丢）') + '</strong></div>' +
           '<div><span>跨网络</span><strong>' + (S.hasTurn ? '已配置 TURN · 可跨网络' : '仅 STUN · 同一 Wi-Fi 稳定') + '</strong></div>' +
