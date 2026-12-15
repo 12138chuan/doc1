@@ -19,7 +19,9 @@
   }
   function patientHome() {
     var c = window.WA_CLINIC || {};
-    return c.patientUrl || '/';
+    if (c.patientUrl) return c.patientUrl;
+    /* GitHub Pages：医生端在 /doc/，患者端在同域的 /user/；本地服务则是同源 / */
+    return /\.github\.io$/i.test(location.hostname) ? '/user/' : '/';
   }
 
   var ICON = {
@@ -148,7 +150,9 @@
         '<div class="dw-stat"><b>' + (S.stats.doneToday || 0) + '</b><span>今日已接</span></div>' +
         '<div class="dw-stat"><b>¥' + (S.stats.paidToday || 0) + '</b><span>今日已收款</span></div>' +
       '</div>' +
-      (S.net !== 'online' ? '<div class="hint warn">' + '<b>还没连上问诊服务。</b>请确认「启动问诊服务.bat」的窗口还开着，页面会自动重连；也可以到「我的 → 连接自检」里手动重连。</div>' : '') +
+      (S.net !== 'online' ? '<div class="hint warn">' + (window.WA_PEER_MODE
+        ? '<b>还没连上 PeerJS 信令。</b>请检查网络，页面会自动重连；GitHub Pages 纯静态版不需要启动问诊服务。'
+        : '<b>还没连上问诊服务。</b>请启动本地服务，页面会自动重连；也可以到「我的 → 连接自检」里手动重连。') + '</div>' : '') +
       (!S.secure && S.httpsBase ? '<div class="hint warn"><b>当前是 http 地址，浏览器不给摄像头权限。</b>用 <a href="' + esc(S.httpsBase + 'doctor/') + '">' + esc(S.httpsBase + 'doctor/') + '</a> 打开本页才能视频面诊。</div>' : '') +
       (waiting.length ? rows : '<div class="empty">暂无新的问诊请求<br><span style="font-size:11px;opacity:.7">患者端支付成功后，这条预约会自动出现在这里</span><br>' +
         '<button class="btn btn-sm" data-load-demo="1" style="margin-top:12px">载入演示病例</button></div>') +
@@ -173,16 +177,20 @@
         '</div>' +
       '</div>' +
       '<div class="card"><h2>手机 / 平板接入</h2>' +
-        '<p class="note">让患者（或你自己用平板）连同一个 Wi-Fi，用手机浏览器打开下面这个地址。必须是 https，否则手机浏览器不给摄像头权限。</p>' +
+        '<p class="note">' + (window.WA_PEER_MODE
+          ? '让患者用手机浏览打开下面这个患者端地址。纯静态版通过互联网信令连接，电脑和手机不在同一个 WiFi 也可以；必须是 https，手机浏览器才给摄像头权限。'
+          : '让患者（或你自己用平板）连同一个 Wi-Fi，用手机浏览器打开下面这个地址。必须是 https，否则手机浏览器不给摄像头权限。') + '</p>' +
         '<div class="url-box"><code id="phone-url">' + esc(S.phoneUrl || '正在获取…') + '</code>' +
           '<button class="btn btn-sm" data-copy-url="1">复制</button></div>' +
-        '<p class="note" style="margin-top:8px">第一次打开会提示“证书不受信任”，点“高级 → 继续访问”；电脑上继续用 http://127.0.0.1:8080/doctor/ 就行，两端连的是同一个服务，会互相看到。</p>' +
+        '<p class="note" style="margin-top:8px">' + (window.WA_PEER_MODE
+          ? 'GitHub Pages 纯静态版不需要启动问诊服务；患者端和医生端页面都打开就能连线。'
+          : '第一次打开会提示“证书不受信任”，点“高级 → 继续访问”；电脑上继续用 http://127.0.0.1:8080/doctor/ 就行，两端连的是同一个服务，会互相看到。') + '</p>' +
       '</div>' +
       '<div class="card"><h2>连接自检</h2>' +
         '<div class="qa">' +
-          '<div><span>问诊服务</span><strong>' + (netMap[S.net] || S.net) + ' · ' + esc(location.host) + '</strong></div>' +
+          '<div><span>' + (window.WA_PEER_MODE ? 'PeerJS 信令' : '问诊服务') + '</span><strong>' + (netMap[S.net] || S.net) + ' · ' + esc(location.host) + '</strong></div>' +
           '<div><span>待接诊</span><strong>' + (S.stats.waiting || 0) + ' 人</strong></div>' +
-          '<div><span>订单存储</span><strong>服务端存储（刷新不丢）</strong></div>' +
+          '<div><span>订单存储</span><strong>' + (window.WA_PEER_MODE ? '医生端浏览器本机存储（刷新不丢）' : '服务端存储（刷新不丢）') + '</strong></div>' +
           '<div><span>跨网络</span><strong>' + (S.hasTurn ? '已配置 TURN · 可跨网络' : '仅 STUN · 同一 Wi-Fi 稳定') + '</strong></div>' +
           (S.publicIp ? '<div><span>公网映射</span><strong>' + esc(S.publicIp) + ' · 路由器转发 ' + S.httpsPort + ' 端口即可跨网络</strong></div>' : '') +
         '</div>' +
@@ -491,7 +499,7 @@
 
   /* ---------- 服务连接 ---------- */
   function connect() {
-    if (location.protocol === 'file:') { paintStatus(); return; }
+    if (location.protocol === 'file:' && !window.WA_PEER_MODE) { paintStatus(); return; }
     if (!LIVE) {
       var badge = el('doc-status') || document.querySelector('.dw-doc');
       if (badge) badge.innerHTML = '<span class="dot" style="background:#b23a28"></span>组件未加载';
@@ -512,8 +520,8 @@
   function paintStatus() {
     var badge = el('doc-status') || document.querySelector('.dw-doc');
     if (!badge) return;
-    if (location.protocol === 'file:') {
-      badge.innerHTML = '<span class="dot off"></span>请双击同目录「启动同WiFi问诊.bat」，不要直接打开 index.html';
+    if (location.protocol === 'file:' && !window.WA_PEER_MODE) {
+      badge.innerHTML = '<span class="dot off"></span>请通过 https 页面打开（或启动本地问诊服务）';
       return;
     }
     if (S.net === 'online') {
@@ -768,7 +776,12 @@
     }
     if (t.closest('[data-reset-demo]')) {
       if (!confirm('清空所有未完成的预约？（演示用）')) return;
-      fetch(apiUrl('/api/reset'), { method: 'POST' }).then(function () { toast('已清空未完成订单'); }).catch(function () { toast('清空失败'); });
+      if (S.link && S.link.resetOrders) {
+        S.link.resetOrders();
+        toast('已清空未完成订单');
+      } else {
+        fetch(apiUrl('/api/reset'), { method: 'POST' }).then(function () { toast('已清空未完成订单'); }).catch(function () { toast('清空失败'); });
+      }
       return;
     }
     var tab = t.closest('[data-tab]');
@@ -780,6 +793,17 @@
   });
 
   function loadNetInfo() {
+    if (window.WA_PEER_MODE) {
+      var clinic = window.WA_CLINIC || {};
+      var isGh = /\.github\.io$/i.test(location.hostname);
+      S.httpsBase = location.protocol === 'https:' ? location.origin + '/' : '';
+      S.phoneUrl = clinic.patientUrl || (isGh ? location.origin + '/user/' : location.origin + '/');
+      S.hasTurn = false;
+      S.publicIp = '';
+      S.caseCount = 0;
+      render();
+      return;
+    }
     fetch(apiUrl('/api/health')).then(function (r) { return r.json(); }).then(function (info) {
       var host = location.hostname;
       /* httpsPort 为 0 表示后端只开了 http（比如 Python 后端没放证书时） */
@@ -812,7 +836,7 @@
   /* 直接双击了 index.html 时，如果同 WiFi 服务已经在跑，就自动切回服务地址；
      没在跑就保留上面的提示，让用户双击「启动同WiFi问诊.bat」。 */
   (function fileAutoRedirect() {
-    if (location.protocol !== 'file:') return;
+    if (location.protocol !== 'file:' || window.WA_PEER_MODE) return;
     fetch('http://127.0.0.1:8080/api/health', { cache: 'no-store' })
       .then(function (r) { if (r.ok) location.replace('http://127.0.0.1:8080/doctor/'); })
       .catch(function () { });
